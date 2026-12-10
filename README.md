@@ -84,9 +84,11 @@ Managing student registration details manually or in flat files leads to duplica
 
 ```text
 CampusHub/
+├── api/
+│   └── index.js                    # Vercel Serverless Function entry point
 ├── backend/
 │   ├── config/
-│   │   └── db.js                   # mysql2/promise connection pool
+│   │   └── db.js                   # mysql2/promise pool (local & TiDB SSL)
 │   ├── routes/
 │   │   ├── departmentRoutes.js     # GET /api/departments
 │   │   ├── queryRoutes.js          # POST /api/queries/run & /api/queries/custom
@@ -95,7 +97,7 @@ CampusHub/
 │   ├── .env.example                # Environment variable template (no real credentials)
 │   ├── .gitignore                  # Backend-specific ignores
 │   ├── package.json                # Dependencies and start/dev scripts
-│   └── server.js                   # Express app entry point and error handlers
+│   └── server.js                   # Express app (exported for Vercel, listens locally)
 ├── database/
 │   ├── schema.sql                  # Database and table DDL for campushub_db
 │   └── seed.sql                    # Sample departments (6) and students (12)
@@ -109,7 +111,8 @@ CampusHub/
 │   │   └── app.js                  # UI logic, validation, and DOM rendering
 │   └── index.html                  # Single-page application shell
 ├── .gitignore                      # Root GitHub ignore rules
-└── README.md                       # Project documentation
+├── README.md                       # Project documentation
+└── vercel.json                     # Vercel static hosting & /api/* rewrite config
 ```
 
 ---
@@ -159,8 +162,8 @@ CampusHub/
 
 ## 10. Frontend–Backend Connectivity
 
-- `frontend/js/api.js` targets `http://localhost:3000/api` using `fetch()`.
-- A shared `request()` helper sets `Content-Type: application/json`, catches network failures with a clear server-unreachable message, and extracts backend `{ message }` errors for HTTP `400`/`404`/`409`/`500` responses.
+- `frontend/js/api.js` automatically selects `http://localhost:3000/api` during local static development (port `8000`, Live Server, or `file://`) and `/api` when hosted on Vercel (same-origin).
+- A shared `request()` helper sets `Content-Type: application/json`, catches network failures with a clear server-unreachable message, and extracts backend `{ message }` errors for HTTP `400`/`403`/`404`/`409`/`500` responses.
 - `frontend/js/app.js` uses `async/await` with `try/catch` blocks, 200 ms debounced search with stale-request protection, and automatic dropdown recovery if the backend starts after the page is opened.
 
 ---
@@ -177,7 +180,7 @@ CampusHub/
 | `PUT` | `/api/students/:id` | Updates an existing student record (`200 OK` / `404` / `409`) |
 | `DELETE` | `/api/students/:id` | Deletes a student by `student_id` |
 | `POST` | `/api/queries/run` | Executes one of the 10 whitelisted predefined queries (`{ queryId, params }`) |
-| `POST` | `/api/queries/custom` | Validates and executes a read-only custom `SELECT` query (`{ sql }`) |
+| `POST` | `/api/queries/custom` | Validates and executes a read-only custom `SELECT` query (`{ sql }`) locally (`ENABLE_CUSTOM_SQL=true`); returns `403` when disabled in production (`ENABLE_CUSTOM_SQL=false`) |
 
 ---
 
@@ -206,7 +209,7 @@ CampusHub/
    ```powershell
    Copy-Item .env.example .env
    ```
-3. Edit `backend/.env` with your local MySQL credentials:
+3. Edit `backend/.env` with your local WampServer MySQL credentials:
    ```env
    PORT=3000
    DB_HOST=127.0.0.1
@@ -214,8 +217,10 @@ CampusHub/
    DB_USER=your_mysql_username
    DB_PASSWORD=your_mysql_password
    DB_NAME=campushub_db
+   DB_SSL=false
+   ENABLE_CUSTOM_SQL=true
    ```
-   > **Security Note:** Never commit `backend/.env` or expose actual database credentials in documentation or source code.
+   > **Security Note:** Never commit `backend/.env`, `backend/.env.tidb`, or any `.env.*` files containing actual database credentials.
 
 4. Start the Express backend server (runs on port **`3000`**):
    ```powershell
@@ -223,7 +228,12 @@ CampusHub/
    ```
    *(Or `npm start` for a standard run.)*
 
-### Step 3: Frontend Setup & Running Locally
+### Step 3: Optional Local TiDB Cloud Testing
+To test against a hosted **TiDB Cloud** cluster from your local machine:
+1. Import [database/schema.sql](database/schema.sql) and [database/seed.sql](database/seed.sql) into your TiDB Cloud database.
+2. Store your TiDB connection details in `backend/.env.tidb` (excluded from Git via `.gitignore`) with `DB_SSL=true` (TLS with `rejectUnauthorized: true` in `backend/config/db.js`).
+
+### Step 4: Frontend Setup & Running Locally
 1. From the `CampusHub` root folder, serve the `frontend/` directory on port **`8000`**:
    ```powershell
    python -m http.server 8000 --directory frontend
@@ -231,6 +241,25 @@ CampusHub/
 2. Open `http://localhost:8000` in your browser.
 
 *(Note: CampusHub does not implement user authentication or login; all administrative views are directly accessible for academic demonstration.)*
+
+---
+
+## 12A. Vercel Deployment (Frontend + Backend + TiDB Cloud)
+
+CampusHub is configured to deploy both the static frontend (`frontend/`) and the Express API (`api/index.js` → `backend/server.js`) on **Vercel**, connected to **TiDB Cloud**:
+
+1. **Configuration Files:**
+   - [vercel.json](vercel.json) runs `cd backend && npm install`, serves `frontend/` as the static output directory, and rewrites `/api/(.*)` to `/api/index.js` while preserving original paths, query parameters, and HTTP methods.
+   - [api/index.js](api/index.js) exports the Express app from `backend/server.js` as a Vercel Serverless Function.
+2. **Vercel Environment Variables:**
+   In your Vercel Project Settings → **Environment Variables**, configure:
+   - `DB_HOST` — Your TiDB Cloud host
+   - `DB_PORT` — `4000` (standard TiDB Cloud port)
+   - `DB_USER` — Your TiDB Cloud username
+   - `DB_PASSWORD` — Your TiDB Cloud password
+   - `DB_NAME` — `campushub_db`
+   - `DB_SSL` — `true` (enables TLS with certificate verification)
+   - `ENABLE_CUSTOM_SQL` — `false` (disables `POST /api/queries/custom` in production with `HTTP 403` while keeping all 10 predefined queries active)
 
 ---
 

@@ -41,7 +41,11 @@ app.use((err, req, res, next) => {
     res.status(500).json({ message: "Internal server error." });
 });
 
-// Start Express server
-app.listen(PORT, () => {
-    console.log(`CampusHub backend server running on http://localhost:${PORT}`);
-});
+// Start Express server only when executed directly (not when imported by Vercel)
+if (require.main === module) {
+    app.listen(PORT, () => {
+        console.log(`CampusHub backend server running on http://localhost:${PORT}`);
+    });
+}
+
+module.exports = app;

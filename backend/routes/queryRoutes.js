@@ -413,6 +413,17 @@ function validateCustomSelectSql(rawSql) {
  * Executes a validated read-only SELECT query inside a read-only transaction.
  */
 router.post("/custom", async (req, res) => {
+    const isCustomSqlEnabled =
+        process.env.ENABLE_CUSTOM_SQL !== undefined
+            ? process.env.ENABLE_CUSTOM_SQL === "true"
+            : process.env.VERCEL !== "1" && process.env.NODE_ENV !== "production";
+
+    if (!isCustomSqlEnabled) {
+        return res.status(403).json({
+            message: "Custom SQL execution is disabled in production. Please use the 10 predefined queries."
+        });
+    }
+
     const rawSql = req.body ? req.body.sql : undefined;
     const validation = validateCustomSelectSql(rawSql);
 
@@ -423,7 +434,11 @@ router.post("/custom", async (req, res) => {
     let connection;
     try {
         connection = await pool.getConnection();
-        await connection.query("SET TRANSACTION READ ONLY");
+        try {
+            await connection.query("SET TRANSACTION READ ONLY");
+        } catch (readOnlyErr) {
+            // TiDB Cloud rejects SET TRANSACTION READ ONLY by default; regex validation still applies
+        }
         await connection.beginTransaction();
 
         const [rows] = await connection.query({

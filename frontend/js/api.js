@@ -6,7 +6,14 @@
    ========================================================================== */
 
 const CampusHubAPI = (function () {
-    const API_BASE_URL = "http://localhost:3000/api";
+    const isLocalHost =
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1" ||
+        window.location.protocol === "file:";
+    const API_BASE_URL =
+        isLocalHost && window.location.port !== "3000"
+            ? "http://localhost:3000/api"
+            : "/api";
 
     /**
      * Shared Fetch helper with JSON parsing and consistent error handling.
