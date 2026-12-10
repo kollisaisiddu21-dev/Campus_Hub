@@ -1,6 +1,5 @@
 {
   "version": 2,
-  "installCommand": "cd backend && npm install",
   "outputDirectory": "frontend",
   "rewrites": [
     {

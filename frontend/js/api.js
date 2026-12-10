@@ -32,7 +32,7 @@ const CampusHubAPI = (function () {
             response = await fetch(`${API_BASE_URL}${endpoint}`, config);
         } catch (networkError) {
             throw new Error(
-                "Unable to connect to the CampusHub backend server. Please ensure the server is running on http://localhost:3000."
+                `Unable to connect to the CampusHub backend server (${API_BASE_URL}).`
             );
         }
 
@@ -61,14 +61,27 @@ const CampusHubAPI = (function () {
     async function getDatabaseStatus() {
         try {
             const response = await fetch(`${API_BASE_URL}/status`);
-            const data = await response.json();
+            let data = null;
+            try {
+                data = await response.json();
+            } catch (parseError) {
+                data = null;
+            }
+            if (!data || typeof data !== "object") {
+                return {
+                    backendConnected: false,
+                    mysqlConnected: false,
+                    databaseName: "campushub_db",
+                    message: `Backend returned an invalid response (HTTP ${response.status}).`
+                };
+            }
             return data;
         } catch (networkError) {
             return {
                 backendConnected: false,
                 mysqlConnected: false,
                 databaseName: "campushub_db",
-                message: "Backend server is unreachable."
+                message: `Unable to reach the CampusHub backend server (${API_BASE_URL}).`
             };
         }
     }

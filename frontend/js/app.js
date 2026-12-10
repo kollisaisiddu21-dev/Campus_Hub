@@ -1287,7 +1287,7 @@ document.addEventListener("DOMContentLoaded", function () {
         const status = await CampusHubAPI.getDatabaseStatus();
 
         if (status.backendConnected) {
-            dbBackendStatus.textContent = "Connected (Port 3000)";
+            dbBackendStatus.textContent = "Connected";
             dbBackendStatus.className = "status-badge status-connected";
         } else {
             dbBackendStatus.textContent = "Server Unreachable";
@@ -1324,7 +1324,7 @@ document.addEventListener("DOMContentLoaded", function () {
             const status = await CampusHubAPI.getDatabaseStatus();
             if (!status.backendConnected) {
                 throw new Error(
-                    "Unable to reach the CampusHub backend server at http://localhost:3000. Start the backend server and reload."
+                    status.message || "Unable to reach the CampusHub backend server."
                 );
             }
 
